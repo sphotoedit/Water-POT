@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Pump Timer - Digital Watch Alarm</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #0f0f11;
+            color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            min-height: 100vh;
+            padding: 30px 20px;
+            overflow: hidden;
+        }
+
+        /* Header / Settings */
+        .header {
+            text-align: center;
+            width: 100%;
+        }
+
+        .max-time-container {
+            background: #1e1e24;
+            padding: 10px 20px;
+            border-radius: 20px;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+            border: 1px solid #333;
+        }
+
+        .max-time-container label {
+            font-size: 14px;
+            color: #aaa;
+        }
+
+        .max-time-container input {
+            background: transparent;
+            border: none;
+            color: #00ff66;
+            font-size: 20px;
+            font-weight: bold;
+            width: 50px;
+            text-align: center;
+            outline: none;
+        }
+
+        /* Main Counter Display */
+        .timer-display {
+            font-size: 56px;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            margin: 10px 0;
+            color: #fff;
+            text-shadow: 0 0 15px rgba(0, 255, 102, 0.4);
+        }
+
+        /* The Pot Visual Layout Container */
+        .pot-wrapper {
+            position: relative;
+            width: 260px;
+            height: 320px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            touch-action: none;
+        }
+
+        /* SVG Pot Custom Blueprint Drawing */
+        .pot-svg {
+            width: 100%;
+            height: 100%;
+            filter: drop-shadow(0 10px 25px rgba(0,0,0,0.7));
+        }
+
+        .pot-outline {
+            stroke: #ffffff;
+            stroke-width: 5.5;
+            fill: none;
+            stroke-linejoin: round;
+        }
+
+        .water-liquid {
+            fill: #007bff;
+            transition: transform 0.1s linear;
+        }
+
+        /* Fluid Adjuster Tag (Volume Style overlay) */
+        .level-badge {
+            position: absolute;
+            right: -15px;
+            background: linear-gradient(135deg, #00ff66, #009944);
+            padding: 6px 14px;
+            border-radius: 12px;
+            font-weight: bold;
+            font-size: 15px;
+            color: #000;
+            pointer-events: none;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+            transform: translateY(-50%);
+            transition: top 0.1s linear;
+        }
+
+        /* Dynamic Notification Center Text */
+        .hint {
+            color: #00ff66;
+            font-size: 14px;
+            font-weight: bold;
+            margin-top: 5px;
+            text-align: center;
+            min-height: 22px;
+            letter-spacing: 0.5px;
+        }
+
+        /* Bottom Control System */
+        .controls {
+            width: 100%;
+            max-width: 330px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 18px;
+            border-radius: 30px;
+            border: none;
+            font-size: 19px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+            transition: transform 0.1s, opacity 0.2s;
+        }
+
+        .btn:active {
+            transform: scale(0.96);
+        }
+
+        .btn-start {
+            background: linear-gradient(135deg, #007bff, #004085);
+            color: white;
+            border: 1px solid #007bff;
+        }
+
+        .btn-stop {
+            background: linear-gradient(135deg, #ff1744, #b71c1c);
+            color: white;
+            display: none;
+            animation: pulse-alarm 0.5s infinite alternate;
+        }
+
+        @keyframes pulse-alarm {
+            0% { transform: scale(1); box-shadow: 0 0 15px rgba(255, 23, 68, 0.6); }
+            100% { transform: scale(1.04); box-shadow: 0 0 30px rgba(183, 28, 28, 0.9); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div class="max-time-container">
+            <label for="maxTime">Max Time:</label>
+            <input type="number" id="maxTime" value="6" min="1" max="60" inputmode="numeric">
+            <span>min</span>
+        </div>
+        <div class="timer-display" id="timerDisplay">06:00</div>
+    </div>
+
+    <div class="pot-wrapper" id="potWrapper">
+        <svg class="pot-svg" viewBox="0 0 200 240">
+            <defs>
+                <clipPath id="potClip">
+                    <path d="M 70 45 
+                             C 70 55, 40 75, 40 130 
+                             A 60 60 0 1 0 160 130 
+                             C 160 75, 130 55, 130 45 
+                             Z" />
+                </clipPath>
+            </defs>
+
+            <g clip-path="url(#potClip)">
+                <rect id="water" class="water-liquid" x="0" y="125" width="200" height="200" />
+            </g>
+
+            <path class="pot-outline" d="M 70 45 
+                     C 70 55, 40 75, 40 130 
+                     A 60 60 0 1 0 160 130 
+                     C 160 75, 130 55, 130 45 
+                     Z" />
+            <ellipse cx="100" cy="45" rx="30" ry="6" class="pot-outline" />
+            <ellipse cx="100" cy="41" rx="33" ry="5" class="pot-outline" />
+        </svg>
+
+        <div class="level-badge" id="levelBadge" style="top: 50%;">50%</div>
+    </div>
+
+    <div class="controls">
+        <div class="hint" id="hintText">Slide up/down to set existing water level</div>
+        <button class="btn btn-start" id="startBtn">START PUMP</button>
+        <button class="btn btn-stop" id="stopBtn">⚠️ STOP PUMP & SILENCE</button>
+    </div>
+
+    <script>
+        let maxTimeMinutes = 6;
+        let currentWaterLevel = 50; 
+        let totalDurationSeconds = 0;
+        let timeRemainingSeconds = 0;
+        let timerInterval = null;
+        let alarmInterval = null;
+        let isRunning = false;
+
+        // Audio API Nodes
+        let audioCtx = null;
+
+        const maxTimeInput = document.getElementById('maxTime');
+        const timerDisplay = document.getElementById('timerDisplay');
+        const potWrapper = document.getElementById('potWrapper');
+        const waterVisual = document.getElementById('water');
+        const levelBadge = document.getElementById('levelBadge');
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const hintText = document.getElementById('hintText');
+
+        updateTimerCalculations();
+
+        maxTimeInput.addEventListener('change', () => {
+            let val = parseInt(maxTimeInput.value);
+            if (isNaN(val) || val < 1) val = 1;
+            maxTimeMinutes = val;
+            maxTimeInput.value = val;
+            if (!isRunning) updateTimerCalculations();
+        });
+
+        // Mobile touch engine setups
+        potWrapper.addEventListener('touchstart', handleTouch, { passive: false });
+        potWrapper.addEventListener('touchmove', handleTouch, { passive: false });
+        potWrapper.addEventListener('mousedown', (e) => {
+            handleMove(e.clientY);
+            document.addEventListener('mousemove', handleMouseMove);
+            document.addEventListener('mouseup', handleMouseUp);
+        });
+
+        function handleMouseMove(e) { handleMove(e.clientY); }
+        function handleMouseUp() {
+            document.removeEventListener('mousemove', handleMouseMove);
+            document.removeEventListener('mouseup', handleMouseUp);
+        }
+        function handleTouch(e) {
+            if (isRunning) return; 
+            e.preventDefault();
+            const touchY = e.touches[0].clientY;
+            handleMove(touchY);
+        }
+
+        function handleMove(clientY) {
+            if (isRunning) return;
+            const rect = potWrapper.getBoundingClientRect();
+            let percentage = ((rect.bottom - clientY) / rect.height) * 100;
+            percentage = Math.max(0, Math.min(100, Math.round(percentage)));
+            
+            currentWaterLevel = percentage;
+            updateUI();
+            updateTimerCalculations();
+        }
+
+        function updateTimerCalculations() {
+            const remainingPercentage = 100 - currentWaterLevel; 
+            const maxSeconds = maxTimeMinutes * 60;
+            timeRemainingSeconds = Math.round((remainingPercentage / 100) * maxSeconds);
+            totalDurationSeconds = timeRemainingSeconds;
+            
+            formatTimeDisplay(timeRemainingSeconds);
+        }
+
+        function formatTimeDisplay(totalSeconds) {
+            const mins = Math.floor(totalSeconds / 60);
+            const secs = totalSeconds % 60;
+            timerDisplay.textContent = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        function updateUI() {
+            const emptyY = 210;
+            const fullY = 42;
+            const currentY = emptyY - ((currentWaterLevel / 100) * (emptyY - fullY));
+            waterVisual.setAttribute('y', currentY);
+
+            levelBadge.textContent = `${currentWaterLevel}%`;
+            levelBadge.style.top = `${100 - currentWaterLevel}%`;
+        }
+
+        startBtn.addEventListener('click', startTimer);
+        stopBtn.addEventListener('click', stopTimer);
+
+        function startTimer() {
+            if (timeRemainingSeconds <= 0) {
+                alert("Pot is already full! Please lower the water line.");
+                return;
+            }
+
+            // Initialize Audio Session under interactive user gesture
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+
+            isRunning = true;
+            startBtn.style.display = 'none';
+            stopBtn.style.display = 'block';
+            maxTimeInput.disabled = true;
+            hintText.textContent = "Pump running...";
+            hintText.style.color = "#007bff";
+
+            const startLevel = currentWaterLevel;
+            const neededFill = 100 - startLevel;
+            const initialRemainingSeconds = timeRemainingSeconds;
+
+            timerInterval = setInterval(() => {
+                timeRemainingSeconds--;
+                
+                if (timeRemainingSeconds <= 0) {
+                    timeRemainingSeconds = 0;
+                    currentWaterLevel = 100;
+                    updateUI();
+                    formatTimeDisplay(0);
+                    clearInterval(timerInterval);
+                    
+                    // Fire continuous digital beeping engine loop
+                    startDigitalWatchAlarm();
+                    hintText.textContent = "⌚ POT FULL! TURN OFF PUMP!";
+                    hintText.style.color = "#ff1744";
+                } else {
+                    formatTimeDisplay(timeRemainingSeconds);
+                    const elapsedFraction = (initialRemainingSeconds - timeRemainingSeconds) / initialRemainingSeconds;
+                    currentWaterLevel = Math.round(startLevel + (elapsedFraction * neededFill));
+                    updateUI();
+                }
+            }, 1000);
+        }
+
+        function stopTimer() {
+            isRunning = false;
+            clearInterval(timerInterval);
+            stopDigitalWatchAlarm();
+
+            startBtn.style.display = 'block';
+            stopBtn.style.display = 'none';
+            maxTimeInput.disabled = false;
+            hintText.textContent = "Slide up/down to set existing water level";
+            hintText.style.color = "#00ff66";
+            updateTimerCalculations();
+        }
+
+        // SYNTHETIC WRISTWATCH BEEP PATTERN (4kHz Piezo Square-wave pulse)
+        function startDigitalWatchAlarm() {
+            if (!audioCtx) return;
+            stopDigitalWatchAlarm(); // Safety reset
+
+            function playBeepPair() {
+                let now = audioCtx.currentTime;
+                
+                // Classic watch alarm patterns are usually 4 kHz (4000Hz) high-pitch square waves
+                // Each beep pair consists of two short crisp pulses: 
+                // Beep 1 (0.0s to 0.1s) -> Gap -> Beep 2 (0.15s to 0.25s)
+                const pulseTimings = [0, 0.15];
+                const pulseDuration = 0.10;
+
+                pulseTimings.forEach(delay => {
+                    let osc = audioCtx.createOscillator();
+                    let gainNode = audioCtx.createGain();
+
+                    osc.type = 'square'; 
+                    osc.frequency.setValueAtTime(4000, now + delay);
+
+                    // Crisp volume envelope shape with absolute immediate on/off cuts
+                    gainNode.gain.setValueAtTime(0, now + delay);
+                    gainNode.gain.setValueAtTime(0.3, now + delay + 0.005); // Rapid volume rise
+                    gainNode.gain.setValueAtTime(0.3, now + delay + pulseDuration - 0.005);
+                    gainNode.gain.setValueAtTime(0, now + delay + pulseDuration); // Instant snap shut
+
+                    osc.connect(gainNode);
+                    gainNode.connect(audioCtx.destination);
+
+                    osc.start(now + delay);
+                    osc.stop(now + delay + pulseDuration);
+                });
+            }
+
+            // Fire the first double-beep instantly
+            playBeepPair();
+            // Loop the "Beep-Beep" rhythm exactly once every single second
+            alarmInterval = setInterval(playBeepPair, 1000);
+        }
+
+        function stopDigitalWatchAlarm() {
+            if (alarmInterval) {
+                clearInterval(alarmInterval);
+                alarmInterval = null;
+            }
+        }
+
+        updateUI();
+    </script>
+</body>
+</html>
